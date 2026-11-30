@@ -229,3 +229,60 @@ test("live mode settings persist and demo books stay separate", async ({
   await page.reload();
   await expect(page.locator(".mode-pill")).toHaveText("真实来源");
 });
+
+test("dark mode keeps readable foreground and background after reload", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "切换深色模式" }).click();
+  const colors = await page.locator("html").evaluate((element) => {
+    const style = getComputedStyle(element);
+    const average = (value: string) =>
+      value
+        .match(/\d+/g)!
+        .slice(0, 3)
+        .reduce((sum, n) => sum + Number(n), 0) / 3;
+    return {
+      background: average(style.backgroundColor),
+      foreground: average(style.color),
+    };
+  });
+  expect(colors.background).toBeLessThan(70);
+  expect(colors.foreground).toBeGreaterThan(150);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("installed PWA shell reloads and reads a saved chapter while fully offline", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "查看 雾中的来信", exact: true })
+    .click();
+  await page.getByRole("button", { name: "下载 第一章 · 抵达" }).click();
+  await expect(
+    page.getByText("章节已保存，可以离线阅读", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "关闭详情" }).click();
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.reload();
+  await expect
+    .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
+    .toBe(true);
+  await context.setOffline(true);
+  try {
+    await page.reload();
+    await page
+      .locator(".sidebar")
+      .getByRole("button", { name: /离线下载/ })
+      .click();
+    await page.getByRole("button", { name: "阅读", exact: true }).click();
+    await expect(
+      page.getByRole("img", { name: "第 1 页", exact: true }),
+    ).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
+});

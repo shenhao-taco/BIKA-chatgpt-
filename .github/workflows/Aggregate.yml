@@ -3,7 +3,7 @@ name: Aggregate Client
 on:
   workflow_dispatch:
   push:
-    branches: [master, 'codex/**']
+    branches: [master]
     paths: ['aggregate/**', '.github/workflows/Aggregate.yml']
   pull_request:
     paths: ['aggregate/**', '.github/workflows/Aggregate.yml']
@@ -69,6 +69,9 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
       - run: sdkmanager 'platforms;android-35' 'build-tools;34.0.0' 'build-tools;35.0.0'
       - run: npm ci && npm run android:sync
         working-directory: aggregate/client
