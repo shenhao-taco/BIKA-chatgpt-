@@ -13,6 +13,8 @@
 
 ## 📖 项目简介
 
+本 fork 新增了 **[墨合 Moko 聚合跨平台客户端](aggregate/README.md)**，目标为 Android、Windows 和网页/PWA，聚合 JM、哔咔与 nhentai。共享客户端、Python 网关、运行说明和构建流程均位于 [`aggregate/`](aggregate/)。下文为保留的原 BIKA Android 项目说明。
+
 **BIKA** 是一款采用全新现代 Android 技术栈重构的第三方哔咔漫画 (Pica Comic) 移动端客户端。本客户端基于 **Jetpack Compose** 与 **Material Design 3 (Material You)** 规范构建，提供极其流畅、美观的漫画浏览与阅读体验。
 
 > [!NOTE]
