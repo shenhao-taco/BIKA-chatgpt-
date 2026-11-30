@@ -1,0 +1,10 @@
+services:
+  moko:
+    build: .
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      MOKO_API_TOKEN: ${MOKO_API_TOKEN:?Set MOKO_API_TOKEN in .env}
+      MOKO_ASSET_SECRET: ${MOKO_ASSET_SECRET:?Set MOKO_ASSET_SECRET in .env}
+      MOKO_ORIGINS: ${MOKO_ORIGINS:-https://localhost,capacitor://localhost,null}
+    restart: unless-stopped

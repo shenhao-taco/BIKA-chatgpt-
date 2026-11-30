@@ -1,0 +1,102 @@
+name: Aggregate Client
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, 'codex/**']
+    paths: ['aggregate/**', '.github/workflows/Aggregate.yml']
+  pull_request:
+    paths: ['aggregate/**', '.github/workflows/Aggregate.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aggregate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: aggregate/client/package-lock.json
+      - run: pip install -r aggregate/gateway/requirements.lock && pip install --no-deps -e aggregate/gateway
+      - run: pytest -q aggregate/tests
+      - run: npm ci && npm run build && npx playwright install --with-deps chromium
+        working-directory: aggregate/client
+      - name: Test production browser flows
+        working-directory: aggregate/client
+        run: |
+          uvicorn moko.app:app --host 127.0.0.1 --port 8787 > /tmp/moko-gateway.log 2>&1 &
+          npm run preview > /tmp/moko-web.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/health; then break; fi
+            sleep 1
+          done
+          npm test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moko-web
+          path: aggregate/client/dist
+          retention-days: 14
+
+  android:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: aggregate/client/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;34.0.0' 'build-tools;35.0.0'
+      - run: npm ci && npm run android:sync
+        working-directory: aggregate/client
+      - run: chmod +x gradlew && ./gradlew --no-daemon assembleDebug
+        working-directory: aggregate/client/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moko-android-debug
+          path: aggregate/client/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+
+  windows:
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: aggregate/client/package-lock.json
+      - run: npm ci
+        working-directory: aggregate/client
+      - run: npm run desktop:package
+        working-directory: aggregate/client
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moko-windows
+          path: aggregate/client/release/*.exe
+          retention-days: 14
